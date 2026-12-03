@@ -37,68 +37,56 @@ def main():
         if me['role']=='admin':render_backup(me)
         else:st.warning('NEMU sedang dalam pemeliharaan. Silakan coba lagi nanti.')
         st.stop()
-    from backend.demo import allowed
-    if allowed(me):
-        demo_page(me)
-    else:
-        render_workspace(me)
+    from backend.assessment import allowed
+    if allowed(me):teacher_page(me)
+    else:render_workspace(me)
 
-def render_workspace(me):
+def render_workspace(me,assessment=False):
     menus={'mahasiswa':{'Dashboard':v.dashboard,'Analisis':v.render_analytics,'Panduan Penggunaan':render_guide,'Profil':v.profile,'Kuesioner':v.questionnaire,'Katalog UKM':v.catalog,'Rekomendasi':v.recommendations,'Pendaftaran':v.registrations,'Keamanan akun':v.account},
            'admin':{'Dashboard':v.dashboard,'Analisis':v.render_analytics,'Panduan Penggunaan':render_guide,'Kelola UKM':v.admin_clubs,'Logo dan aset':v.admin_assets,'Kelola akun':v.admin_users,'Pendaftaran':v.registrations,'Riwayat rekomendasi':v.admin_recommendations,'Pengaturan':v.settings,'Keamanan akun':v.account},
            'pengurus':{'Dashboard':v.dashboard,'Analisis':v.render_analytics,'Panduan Penggunaan':render_guide,'Pendaftar UKM':v.registrations,'Katalog UKM':v.catalog,'Keamanan akun':v.account}}
+    if assessment:menus[me['role']].pop('Keamanan akun',None)
     from frontend.navigation import render_navigation
     menu=render_navigation(me,menus)
+    from frontend.ui import page_intro
+    descriptions={'Dashboard':'Ringkasan aktivitas dan pilihan kegiatanmu.','Analisis':'Baca pola minat, pendaftaran dan perkembangan seleksi.','Panduan Penggunaan':'Petunjuk lengkap yang dapat dibuka sesuai kebutuhan.','Profil':'Pastikan identitas mahasiswa sudah sesuai.','Kuesioner':'Kenali minat, potensi dan preferensi kegiatanmu.','Katalog UKM':'Jelajahi komunitas, kegiatan dan persyaratan UKM.','Rekomendasi':'Bandingkan pilihan UKM berdasarkan kecocokan profil.','Pendaftaran':'Pantau pengajuan, hasil seleksi dan konfirmasi pilihan.','Pendaftar UKM':'Tinjau pendaftar serta kelola keputusan seleksi.','Kelola UKM':'Perbarui informasi dan kriteria komunitas.','Logo dan aset':'Atur identitas visual aplikasi dan UKM.','Kelola akun':'Kelola akses pengguna sesuai tanggung jawabnya.','Riwayat rekomendasi':'Telusuri hasil pencocokan yang telah tersimpan.','Pengaturan':'Atur periode dan ketentuan rekomendasi.','Keamanan akun':'Kelola password akunmu.'}
+    page_intro(menu,descriptions.get(menu,''),me['role'])
+    if st.button('Muat ulang data',icon=':material/refresh:',key='refresh_workspace'):st.rerun()
     if st.session_state.get('flash'):st.success(st.session_state.pop('flash'))
     try:menus[me['role']][menu](me)
     except auth.AppError as e:st.error(str(e))
     except RuntimeError:st.error('Data belum dapat dimuat. Silakan coba lagi atau hubungi admin.')
     except sqlite3.IntegrityError:st.error('Data bertabrakan dengan perubahan terbaru. Muat ulang halaman lalu coba lagi.')
-    st.caption('NEMU · Institut Teknologi Sains Bandung')
+    st.caption('NEMU · Institut Teknologi Sains Bandung · 03.12.2026-r4')
 
 
-def _clear_view_state():
-    keep={'uid','login_at','database_identity','demo_token','demo_role','demo_role_picker','sidebar_compact'}
+def switch_teacher():
+    keep={'uid','login_at','database_identity','teacher_role','sidebar_compact'}
     for key in list(st.session_state):
         if key not in keep:del st.session_state[key]
 
-def _switch_demo():
-    st.session_state['demo_role']=st.session_state['demo_role_picker']
-    _clear_view_state()
-
-def demo_page(source_user):
-    from backend.demo import get_token,workspace,reset
-    from backend.db import connect
-    source_id=source_user['id']
-    try:
-        token=get_token(source_id,st.session_state.get('demo_token'))
-        if token!=st.session_state.get('demo_token'):
-            _clear_view_state();st.session_state['demo_token']=token
-        roles={'mahasiswa':'Mahasiswa','pengurus':'Pengurus UKM','admin':'Admin'}
-        with st.sidebar:
-            st.markdown('**🎓 Mode Penilaian Dosen**')
-            selected=st.selectbox('Lihat sebagai',list(roles),format_func=roles.get,key='demo_role_picker',on_change=_switch_demo)
-            st.session_state['demo_role']=selected
-            st.caption('Data contoh terpisah · perubahan tidak memengaruhi data asli.')
-            if st.button('Mulai ulang demo',icon=':material/restart_alt:',key='reset_demo'):
-                st.session_state['demo_token']=reset(source_id,token);_clear_view_state();st.rerun()
-        st.info('Mode demo dosen · '+roles[selected]+' · Data latihan khusus sesi ini. Pilih POV melalui sidebar. Perubahan demo dapat hilang saat sesi atau server berakhir.')
-        with workspace(source_id,token) as actors:
-            actor=auth.current(actors[selected])
-            if not actor:
-                st.warning('Akun latihan pada POV ini sudah dinonaktifkan. Pilih Mulai ulang demo untuk mengembalikan data awal.');return
-            if selected=='pengurus':
-                with st.sidebar:
-                    clubs={r['id']:r['nama'] for r in s_demo_clubs(actor)}
-                    uid=st.selectbox('UKM demo yang dikelola',list(clubs),format_func=clubs.get,key='demo_manager_club')
-                if uid!=actor['ukm_id']:
-                    with connect(True) as c:c.execute('UPDATE users SET ukm_id=? WHERE id=?',(uid,actor['id']))
-                    actor=auth.current(actor['id'])
-            render_workspace(actor)
-    except auth.AppError as e:st.error(str(e))
-
-def s_demo_clubs(actor):
-    from backend.service import clubs
-    return clubs(actor['id'],True)
+def teacher_page(source):
+    from backend.assessment import prepare,workspace
+    try:actors=prepare(source['id'])
+    except (auth.AppError,RuntimeError) as exc:st.error(str(exc));return
+    roles={'mahasiswa':'Mahasiswa','pengurus':'Pengurus UKM','admin':'Admin'}
+    with st.sidebar:
+        controls=st.popover('POV',icon=':material/school:') if st.session_state.get('sidebar_compact') else st.container()
+    with controls:
+        st.markdown('**Ruang Penilaian Dosen**')
+        role=st.selectbox('Lihat sebagai',list(roles),format_func=roles.get,key='teacher_role',on_change=switch_teacher)
+        st.caption('Tiga POV terhubung · data penilaian tersimpan.')
+    with workspace(source['id']):
+        me=auth.current(actors[role])
+        if not me:st.warning('Akun pada POV ini tidak aktif. Pengelola dapat mereset ruang penilaian.');return
+        if role=='pengurus':
+            cs=v.s.clubs(me['id'],True);opts={u['id']:u['nama'] for u in cs}
+            if not opts:st.info('Belum ada UKM.');return
+            with controls:club=st.selectbox('UKM yang dikelola',list(opts),format_func=opts.get,key='teacher_club')
+            from backend.db import connect
+            if club!=me['ukm_id']:
+                with connect(True) as c:c.execute('UPDATE users SET ukm_id=? WHERE id=?',(club,me['id']))
+                me=auth.current(me['id'])
+        render_workspace(me,assessment=True)
 
 with request_scope():main()
