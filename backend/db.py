@@ -42,6 +42,9 @@ def connect(write=False):
     from .postgres import Connection
     from .pool import connection
     with connection() as raw:
+        from .assessment_context import current_schema
+        from psycopg import sql
+        raw.execute(sql.SQL('SET LOCAL search_path TO {}, pg_catalog').format(sql.Identifier(current_schema())))
         yield Connection(raw,write)
     if write:invalidate()
 
@@ -50,14 +53,18 @@ def init_db():
         from .sqlite_db import init_db as local_init
         local_init();return
     raw=pg_raw()
+    from .assessment_context import current_schema
+    schema=current_schema()
+    import re
+    if not re.fullmatch(r'nemu(?:_penilaian_[0-9]+)?',schema):raise RuntimeError('Ruang penilaian tidak valid.')
     try:
         # Multiple Streamlit sessions may initialize together; serialize schema/seed.
         raw.execute('SELECT pg_advisory_xact_lock(782670040)')
-        raw.execute('CREATE SCHEMA IF NOT EXISTS nemu')
-        raw.execute('REVOKE ALL ON SCHEMA nemu FROM PUBLIC')
-        raw.execute('SET search_path TO nemu, pg_catalog')
-        if raw.execute("SELECT to_regclass('nemu.schema_version') AS name").fetchone()['name'] is None:
-            raw.execute((ROOT/'backend/schema_postgres.sql').read_text(encoding='utf-8'),prepare=False)
+        raw.execute(f'CREATE SCHEMA IF NOT EXISTS {schema}')
+        raw.execute(f'REVOKE ALL ON SCHEMA {schema} FROM PUBLIC')
+        raw.execute(f'SET search_path TO {schema}, pg_catalog')
+        if raw.execute('SELECT to_regclass(%s) AS name',(schema+'.schema_version',)).fetchone()['name'] is None:
+            raw.execute((ROOT/'backend/schema_postgres.sql').read_text(encoding='utf-8').replace('nemu.',schema+'.'),prepare=False)
         raw.commit()
     except Exception:
         raw.rollback();raise RuntimeError('Inisialisasi tabel Supabase gagal. Periksa hak akses atau schema database. Data lama tidak dihapus.') from None
@@ -75,4 +82,6 @@ def club(row):
 def identity():
     import hashlib
     fields=[mode(),str(path())] if mode()=='sqlite' else [mode(),os.environ.get('NEMU_PG_HOST',''),os.environ.get('NEMU_PG_PORT','5432'),os.environ.get('NEMU_PG_USER',''),os.environ.get('NEMU_PG_DBNAME','postgres')]
+    from .assessment_context import current_schema
+    fields.append(current_schema())
     return hashlib.sha256(json.dumps(fields).encode()).hexdigest()

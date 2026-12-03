@@ -167,14 +167,26 @@ def create_manager(actor,username,password,nama,uid):
     with connect(True) as c:
         require(c,actor,['admin'])
         return create_user(c,username,password,nama,'pengurus',ukm_id=uid)
+def _protect_admin_account(c,actor,uid):
+    source=c.execute('SELECT role FROM users WHERE id=?',(actor,)).fetchone()
+    target=c.execute('SELECT role,aktif FROM users WHERE id=?',(uid,)).fetchone()
+    if not target:raise AppError('Akun tidak ditemukan.')
+    if target['role']=='admin' and source['role']!='admin':raise AppError('Akun admin asli hanya dapat diubah oleh admin asli.')
+    return target
+
 def set_user_active(actor,uid,active):
     with connect(True) as c:
         require(c,actor,['admin'])
+        if getattr(c,'is_postgres',False):c.execute('SELECT pg_advisory_xact_lock(782670043)')
+        target=_protect_admin_account(c,actor,uid)
         if uid==actor:raise AppError('Akun sendiri tidak dapat dinonaktifkan.')
+        if not active and target['role']=='admin' and target['aktif']:
+            if c.execute("SELECT count(*) FROM users WHERE role='admin' AND aktif=1").fetchone()[0]<=1:raise AppError('Minimal satu admin asli harus tetap aktif.')
         c.execute('UPDATE users SET aktif=? WHERE id=?',(int(active),uid))
 def reset_password(actor,uid,new):
     with connect(True) as c:
-        require(c,actor,['admin']);c.execute('UPDATE users SET password_hash=? WHERE id=?',(hash_password(new),uid))
+        require(c,actor,['admin']);_protect_admin_account(c,actor,uid)
+        c.execute('UPDATE users SET password_hash=? WHERE id=?',(hash_password(new),uid))
 def save_asset(actor,key,data):
     if len(data)>2*1024*1024:raise AppError('Ukuran logo maksimal 2 MB.')
     try:
