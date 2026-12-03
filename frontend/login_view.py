@@ -68,12 +68,19 @@ def auth_page():
                 else:
                     try:auth.register(username,p1,nama,nim,prodi,angkatan);st.success('Akun berhasil dibuat! Buka tab Masuk dan gunakan username serta password yang baru didaftarkan.')
                     except auth.AppError as e:st.error(str(e))
-        password=_secret('NEMU_DEMO_PASSWORD')
-        if password:
-            with st.expander('🎓 Akun Demo untuk Dosen',expanded=False):
-                st.caption('Satu akun untuk mencoba tiga sudut pandang pada data demo terpisah.')
-                st.text('Username: '+_secret('NEMU_DEMO_USERNAME','dosen_nemu'))
+        with st.expander('🎓 Akun untuk Dosen',expanded=True):
+            st.caption('Satu akun untuk mencoba Mahasiswa, Pengurus UKM, dan Admin. Aktivitas penilaian saling terhubung dan tersimpan, terpisah dari pengguna asli.')
+            st.text('Username: '+_secret('NEMU_DEMO_USERNAME','dosen_nemu'))
+            password=_secret('NEMU_DEMO_PASSWORD')
+            if password:
                 st.text('Password: '+password)
-                st.caption('Gunakan akun demo yang sudah dibuat admin. Password di sini harus sama dengan password akun tersebut.')
+                if st.button('Masuk sebagai Dosen',type='primary',key='teacher_quick_login'):
+                    try:
+                        user=auth.login(_secret('NEMU_DEMO_USERNAME','dosen_nemu'),password)
+                        from backend.assessment import allowed
+                        if not allowed(user):raise auth.AppError('Akun dosen belum disiapkan dengan benar.')
+                        st.session_state['uid']=user['id'];st.session_state['login_at']=time.time();st.rerun()
+                    except auth.AppError as exc:st.error(str(exc))
+            else:st.caption('Password akun dosen belum ditampilkan. Pengelola mengisi NEMU_DEMO_PASSWORD di Secrets sesuai password akun yang sudah dibuat.')
         if st.button('Panduan Penggunaan',icon=':material/menu_book:',key='public_guide_toggle'):guide_dialog()
         st.caption('NEMU · Institut Teknologi Sains Bandung')

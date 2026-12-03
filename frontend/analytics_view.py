@@ -11,6 +11,13 @@ def plot(frame,x,y,title,horizontal=False):
     fig.update_layout(height=max(330,len(frame)*35+130) if horizontal else 340,margin=dict(l=10,r=15,t=60,b=20),paper_bgcolor='rgba(0,0,0,0)',plot_bgcolor='#ffffff',font=dict(color='#253455',family='sans-serif'),title_font_size=16,showlegend=False)
     if horizontal:fig.update_yaxes(autorange='reversed')
     st.plotly_chart(fig,use_container_width=True)
+def status_chart(rows):
+    frame=pd.DataFrame(rows);frame=frame[frame['Jumlah']>0]
+    fig=px.pie(frame,names='Status',values='Jumlah',hole=.65,color='Status',color_discrete_map={'Menunggu':'#7960d6','Diterima':'#1aa990','Ditolak':'#ef7979'})
+    fig.update_traces(textinfo='percent',hovertemplate='%{label}: %{value} pendaftaran (%{percent})<extra></extra>')
+    fig.update_layout(height=320,margin=dict(l=15,r=15,t=20,b=20),paper_bgcolor='white',font=dict(color='#253455'),legend_title_text='')
+    st.plotly_chart(fig,use_container_width=True)
+
 def recommendation_text(data):
     if not data:return 'Belum ada hasil rekomendasi. Isi kuesioner terlebih dahulu.'
     best=max(r['skor'] for r in data);leaders=[r['nama'] for r in data if r['skor']==best]
@@ -44,20 +51,50 @@ def personal(d):
     else:st.info('Belum ada pendaftaran yang tidak dibatalkan pada periode ini. Pilih UKM melalui menu Rekomendasi.')
 
 def render_analytics(me,compact=False):
+    from .ui import metrics,empty_state
     d=summary(me['id'])
     st.header('Grafik dan analisis' if not compact else 'Ringkasan grafik dan analisis')
     if d['role']=='mahasiswa':
         st.caption('Analisis pribadi · hanya menggunakan rekomendasi dan pendaftaran akunmu · periode '+d['periode'])
-        personal(d);return
+        if compact:
+            metrics([('Pendaftaran saya',d['pendaftaran'],'▤'),('Menunggu',d['menunggu'],'◷'),('Diterima',d['diterima'],'✓')])
+            if d['pendaftaran']:status_chart(d['status'])
+            else:empty_state('Mulai perjalanan UKM-mu','Isi Kuesioner, lihat Rekomendasi, lalu pilih maksimal dua UKM pada periode ini.')
+            st.caption('Buka Analisis untuk rincian kecocokan dan Katalog UKM untuk mengenal komunitas.')
+        else:personal(d)
+        return
     scope='Seluruh UKM' if d['role']=='admin' else d['ukm_nama']
     st.caption(scope+' · periode '+d['periode']+' · data diperbarui saat halaman dijalankan ulang')
-    cols=st.columns(4);cols[0].metric('Mahasiswa pendaftar unik',d['mahasiswa']);cols[1].metric('Pendaftaran',d['pendaftaran']);cols[2].metric('Menunggu',d['menunggu']);cols[3].metric('Diterima',d['diterima'])
+    metrics([('Mahasiswa pendaftar unik',d['mahasiswa'],'♧'),('Pendaftaran',d['pendaftaran'],'▤'),('Menunggu',d['menunggu'],'◷'),('Diterima',d['diterima'],'✓')])
     st.caption(f"{d['dibatalkan']} pendaftaran dibatalkan dikeluarkan dari grafik. Pendaftaran berarti pilihan mahasiswa ke satu UKM; satu mahasiswa bisa punya dua pilihan.")
     if not d['pendaftaran']:
-        st.info('Belum ada pendaftaran aktif pada periode ini. Grafik akan terisi setelah ada pendaftaran. Buka Katalog UKM atau periksa periode pendaftaran untuk melanjutkan.')
+        empty_state('Belum ada pendaftaran aktif','Grafik akan terisi setelah ada pendaftaran pada periode ini. Buka Katalog UKM atau periksa periode pendaftaran untuk melanjutkan.')
+        return
+    if compact:
+        left,right=st.columns(2)
+        with left:
+            st.subheader('Status pendaftaran');status_chart(d['status'])
+        with right:
+            if d['role']=='admin':
+                frame=pd.DataFrame(d['ukm'][:6])
+                plot(frame,'Pendaftar','UKM','UKM dengan pendaftaran terbanyak',True)
+                if len(d['ukm'])>6:st.caption('Enam UKM teratas. Semua UKM tersedia di menu Analisis.')
+            else:
+                st.subheader('Tindak lanjut')
+                st.write(d['narasi_status'])
+                if d['kuota'] is not None:
+                    st.write(f"Kursi terpakai: {d['kursi_terpakai']} / {d['kuota']}")
+        from backend.service import registrations
+        rows=registrations(me['id'])
+        current=[r for r in rows if r['periode']==d['periode']]
+        st.subheader('Pendaftaran terbaru')
+        if current:
+            fields=[k for k in ['mahasiswa','ukm','status','created_at'] if k in current[0]]
+            st.dataframe(pd.DataFrame([{k:r[k] for k in fields} for r in sorted(current,key=lambda r:r['id'],reverse=True)[:5]]),hide_index=True,use_container_width=True)
+        st.caption('Buka Analisis untuk grafik lengkap atau Pendaftaran untuk keputusan seleksi.')
         return
     st.subheader('1. Proses seleksi')
-    plot(pd.DataFrame(d['status']),'Status','Jumlah','Jumlah pendaftaran menurut status')
+    status_chart(d['status'])
     st.write('**Analisis:** '+d['narasi_status'])
     if d['menunggu']:st.write(f"**Tindak lanjut:** tinjau {d['menunggu']} pendaftaran yang masih menunggu sesuai jadwal seleksi UKM.")
     if d['role']=='admin':
@@ -83,7 +120,13 @@ def render_analytics(me,compact=False):
     st.caption('Menggunakan jawaban pada rekomendasi yang dipakai saat pendaftaran terakhir mahasiswa pada periode ini. Bukan semua akun mahasiswa kampus.')
     st.subheader('5. Waktu pendaftaran')
     daily=pd.DataFrame(d['harian'])
-    plot(daily,'Tanggal','Jumlah','Jumlah pendaftaran per hari (WIB)')
+    if len(daily)>1:
+        daily['Tanggal']=pd.to_datetime(daily['Tanggal'])
+        daily=daily.set_index('Tanggal').reindex(pd.date_range(daily['Tanggal'].min(),daily['Tanggal'].max()),fill_value=0).rename_axis('Tanggal').reset_index()
+        fig=px.line(daily,x='Tanggal',y='Jumlah',markers=True,color_discrete_sequence=['#7160ce'],title='Jumlah pendaftaran per hari (WIB)')
+        fig.update_layout(height=320,paper_bgcolor='white',plot_bgcolor='white',font=dict(color='#253455'));fig.update_yaxes(rangemode='tozero',dtick=1)
+        st.plotly_chart(fig,use_container_width=True)
+    else:plot(daily,'Tanggal','Jumlah','Jumlah pendaftaran per hari (WIB)')
     st.write('**Analisis:** '+d['narasi_harian'])
     with st.expander('Lihat data ringkasan untuk laporan'):
         st.dataframe(pd.DataFrame(d['ukm']),hide_index=True)

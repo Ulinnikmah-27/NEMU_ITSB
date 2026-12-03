@@ -5,4 +5,5 @@ from backend.bootstrap import bootstrap_env
 @st.cache_resource(show_spinner=False)
 def prepare_database(storage_key):
     init_db();bootstrap_env()
+
     return True

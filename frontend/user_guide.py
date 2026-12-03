@@ -36,7 +36,8 @@ Jika NIM keliru, hubungi admin. Profil yang akurat membantu pencatatan pendaftar
 ('Membaca katalog UKM', '''1. Buka **Katalog UKM** dan gunakan pencarian nama, kegiatan atau minat.
 2. Buka detail UKM untuk membaca kegiatan, kategori, minat, bakat pendukung, kemampuan, keterbukaan bagi pemula, pola/ruangan, komitmen, syarat, seleksi dan kuota.
 3. Jika tersedia, buka **Baca hasil wawancara lengkap**.
-4. Konfirmasikan informasi yang belum lengkap kepada pengurus sebelum mendaftar.
+4. Gunakan pencarian dan filter kategori. Katalog berisi enam kartu per halaman; pindah dengan nomor halaman.
+5. Klik **Lihat Detail** untuk membuka profil dalam pop-up, lalu konfirmasikan informasi yang belum lengkap kepada pengurus sebelum mendaftar.
 **Perlu konfirmasi** tidak berarti tidak ada persyaratan. Profil yang belum terverifikasi perlu ditinjau. Lokasi di dalam/luar kampus berbeda dari indoor/outdoor.'''),
 ('Memahami dan memperbarui rekomendasi', '''1. Buka **Rekomendasi** setelah mengirim kuesioner.
 2. Periksa waktu perhitungan, bobot, grafik peringkat dan skor.
@@ -88,8 +89,10 @@ Arsipkan UKM jika ingin menyembunyikannya dari pilihan baru tanpa menghapus riwa
 2. Untuk pengurus, buka **Buat akun pengurus**, isi username, nama, password dan UKM yang ditugaskan, lalu simpan.
 3. Untuk akun yang ada, pilih pengguna lalu ubah status aktif atau reset password melalui formulir terkait.
 4. Periksa kembali pengguna yang dipilih sebelum menyimpan.
-Untuk akun dosen yang belum ada, buka **Akun uji dosen**, tentukan password minimal delapan karakter dan ulangi, lalu buat. Username **dosen_nemu** tetap disimpan sebagai mahasiswa pada data asli; akses tiga POV hanya berlangsung di ruang latihan terpisah. Akun yang sudah ada tidak ditimpa.
-Jika password akun demo ditampilkan di halaman awal, nilainya di Secrets harus sama dengan password akun yang benar. Mengubah tulisan/Secrets tidak mengganti password akun lama.'''),
+Akun dosen yang sudah ada tidak perlu dibuat ulang. Isi **NEMU_DEMO_PASSWORD** di Secrets dengan password login yang benar agar kotak **Akun untuk Dosen** menampilkannya. Dosen bisa klik **Masuk sebagai Dosen**.
+Dosen tidak mendapat akses ke database pengguna asli. Tiga POV otomatis memakai satu ruang penilaian khusus yang tersimpan.
+Pembuatan pengurus asli tersedia satu per satu atau melalui **Buat akun pengurus untuk UKM yang belum punya akun**. Unduh CSV rahasia dan bagikan hanya kepada pengurus terkait.
+Untuk membersihkan percobaan dosen, gunakan **Bersihkan data penilaian** pada akun admin asli. Setelah selesai, nonaktifkan akun dosen dan hapus NEMU_DEMO_PASSWORD dari Secrets.'''),
 ('Periode pendaftaran dan bobot rekomendasi', '''1. Buka **Pengaturan**, tentukan periode dan buka/tutup pendaftaran.
 2. Periksa bobot minat, bakat, kemampuan, preferensi serta komitmen.
 3. Pastikan total 100% dan simpan.
@@ -102,17 +105,19 @@ EXTRA=[
 **Persentase penerimaan:** menggunakan pengajuan yang sudah mendapat keputusan sebagai penyebut sesuai penjelasan halaman. Belum ada keputusan berbeda dari nol persen penerimaan.
 **Minat:** satu mahasiswa bisa memilih beberapa minat sehingga total pilihan/persentase tidak harus 100%.
 **Pembatalan:** pengajuan Dibatalkan dikeluarkan dari ringkasan aktif, tetapi riwayat tetap ada.
-**Data kosong:** angka nol/grafik belum tersedia berarti belum ada aktivitas yang sesuai periode serta akses. Bukan kesimpulan tentang minat seluruh mahasiswa. Pada mode dosen, seluruh angka berasal dari data latihan yang diberi label demo.'''),
-('Akun demo dosen dan pergantian tiga POV', '''1. Buka **Akun Demo untuk Dosen** di halaman awal, lalu login dengan akun yang ditampilkan.
-2. Setelah login, pilih **Lihat sebagai** pada sidebar: Mahasiswa, Pengurus UKM atau Admin. Tidak perlu logout.
-3. Pada POV Pengurus UKM, pilih **UKM demo yang dikelola**.
-4. Coba formulir, rekomendasi, seleksi dan analisis seperti peran tersebut. Akun asli tidak dinaikkan menjadi admin.
-5. Gunakan **Mulai ulang demo** untuk menghapus perubahan latihan sesi ini dan mengembalikan contoh awal. Ini hanya menghapus data demo.
-Ruang demo terpisah per sesi dan tidak memuat identitas atau pendaftaran pengguna asli. Data contoh UKM berasal dari katalog awal paket. Perubahan latihan dapat hilang setelah sesi/server berakhir. Login akun biasa tetap memakai data asli. Password akun internal latihan yang digunakan pada halaman Keamanan akun adalah **LatihanNEMU2026!**; menggantinya di demo tidak mengganti password login dosen.
-**Jika tidak masuk mode dosen:** pastikan username dosen_nemu, akun aktif dan perannya mahasiswa. Pengaturan tersebut dikelola admin.'''),
+**Data kosong:** angka nol/grafik belum tersedia berarti belum ada aktivitas yang sesuai periode serta akses. Bukan kesimpulan tentang minat seluruh mahasiswa. Pada akses dosen, angka mengikuti data penilaian dan POV yang dipilih.'''),
+('Akun untuk Dosen dan tiga POV', """1. Di halaman awal, buka kotak **Akun untuk Dosen**. Username dan password tampil jika pengelola sudah mengisi konfigurasi. Klik **Masuk sebagai Dosen** atau isi formulir Masuk.
+2. Pilih **Lihat sebagai** di sidebar: Mahasiswa, Pengurus UKM, atau Admin. Tidak perlu meminta izin admin setiap berpindah.
+3. Mahasiswa: isi kuesioner dan daftar UKM melalui Rekomendasi.
+4. Pengurus UKM: pilih UKM yang sama, tinjau pendaftaran, lalu terima/tolak melalui formulir seleksi.
+5. Mahasiswa: status berubah. Admin: ringkasan menampilkan perubahan yang sama. Gunakan **Muat ulang data** jika perlu.
+Semua POV memakai data penilaian yang sama, BUKAN pendaftaran mahasiswa asli. Pada deployment PostgreSQL, data tersimpan di ruang penilaian terpisah dalam Supabase dan tetap ada setelah logout/restart. Pada mode SQLite lokal, tersimpan di subfolder penilaian pada komputer itu.
+Tidak ada contoh pendaftaran otomatis: grafik terisi setelah dosen melakukan kegiatan. Profil awal UKM menggunakan data katalog dalam paket.
+Akun pada masing-masing POV adalah identitas internal penilaian. Keamanan password login dosen diatur melalui admin aplikasi asli; menu Keamanan akun internal tidak ditampilkan.
+Admin asli dapat membersihkan aktivitas dengan **Bersihkan data penilaian**, lalu menonaktifkan akun dosen setelah selesai. Semua orang yang memakai akun dosen yang sama akan berbagi aktivitas penilaian; jangan masukkan data pribadi."""),
 ('Keamanan akun dan keluar', '''Pada akun pribadi, buka **Keamanan akun**, isi password lama, password baru dan ulangi, lalu simpan. Jika browser masih mengisi password lama, perbarui pengelola password browser.
 Klik **Keluar** dan pastikan kembali ke halaman awal, terutama di perangkat bersama. Sesi yang berakhir memerlukan login ulang.
-Jangan membagikan password pribadi, memasukkan password database pada formulir, atau menyebarkan screenshot yang berisi data pribadi. Data demo digunakan bersama hanya jika seseorang memakai sesi/perangkat yang sama; jangan menaruh data pribadi di ruang latihan.'''),
+Jangan membagikan password pribadi, memasukkan password database pada formulir, atau menyebarkan screenshot yang berisi data pribadi. Password yang ditampilkan publik hanya untuk akun penilaian. Jangan tampilkan password admin atau pengurus asli.'''),
 ('Kendala dan pelaporan masalah', '''- **Login salah:** periksa username, Caps Lock, spasi dan password tersimpan. Jika terkunci, tunggu sesuai pesan, lalu hubungi admin bila berlanjut.
 - **Username/NIM terpakai:** gunakan akun yang telah dibuat; jangan membuat identitas ganda.
 - **Formulir gagal:** periksa kolom wajib, batas pilihan, kesamaan password dan pesan validasi.

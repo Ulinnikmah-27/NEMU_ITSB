@@ -22,7 +22,8 @@ def csv_data(rows):
 from .login_view import auth_page
 
 def dashboard(me):
-    hero(me);st.subheader('Halo, '+me['nama']+' 👋')
+    st.subheader('Halo, '+me['nama']+' 👋')
+    st.caption('Ringkasan aktivitas dan langkah berikutnya tersedia di bawah. Gunakan sidebar untuk menjelajahi fitur NEMU.')
     cfg=s.config(me['id'])
     st.info(f"Periode {cfg['periode']} · Pendaftaran {'dibuka' if cfg['pendaftaran_buka'] else 'ditutup'}")
     render_analytics(me,compact=True)
@@ -69,12 +70,8 @@ def club_detail(me,u):
             for q,a in u['wawancara'].items():st.markdown('**'+q+'**');st.write(a)
     st.caption(u.get('catatan',''))
 def catalog(me):
-    st.header('Katalog UKM');cs=s.clubs(me['id']);query=st.text_input('Cari nama, kegiatan, atau minat')
-    category=st.selectbox('Kategori',['Semua']+sorted({u['kategori'] for u in cs}));beginner=st.checkbox('Hanya yang menerima pemula')
-    filtered=[u for u in cs if (category=='Semua' or u['kategori']==category) and (not beginner or u.get('pemula')) and query.lower() in (u['nama']+' '+u['deskripsi']+' '+','.join(u['minat'])).lower()]
-    st.caption(f'{len(filtered)} UKM ditemukan')
-    for u in filtered:
-        with st.expander(u['nama']+' · '+u['kategori']):club_detail(me,u)
+    from .catalog_view import render_catalog
+    render_catalog(me)
 def recommendations(me):
     st.header('Rekomendasi UKM');rec=s.recommendations(me['id'])
     if not rec:st.info('Isi kuesioner dahulu.');return
@@ -183,6 +180,24 @@ def admin_users(me):
         with st.form('manager'):
             un=st.text_input('Username pengurus');nm=st.text_input('Nama pengurus');pw=st.text_input('Password pengurus',type='password');uid=st.selectbox('UKM yang dikelola',list(opts),format_func=opts.get)
             if st.form_submit_button('Buat pengurus'):action(s.create_manager,me['id'],un,pw,nm,uid)
+    with st.expander('Buat akun pengurus untuk UKM yang belum punya akun'):
+        st.write('Membuat satu akun per UKM aktif yang belum memiliki pengurus. Akun lama tidak diubah. Password acak hanya tersedia di hasil pembuatan ini.')
+        with st.form('bulk_managers'):
+            agree=st.checkbox('Buat akun pengurus asli untuk UKM yang belum memiliki akun pengurus.')
+            if st.form_submit_button('Buat akun pengurus per UKM'):
+                if not agree:st.error('Centang pilihan pembuatan akun terlebih dahulu.')
+                else:
+                    from backend.manager_accounts import create_missing
+                    try:
+                        created=create_missing(me['id']);st.session_state['new_manager_credentials']=created
+                        st.success(f'{len(created)} akun dibuat. Unduh daftar sekarang, bagikan secara pribadi, lalu minta pengurus mengganti password.')
+                    except auth.AppError as e:st.error(str(e))
+        credentials=st.session_state.get('new_manager_credentials',[])
+        if credentials:
+            st.dataframe(pd.DataFrame(credentials),hide_index=True)
+            st.download_button('Unduh akun pengurus (rahasia)',csv_data(credentials),'akun_pengurus_RAHASIA.csv','text/csv')
+            if st.button('Tutup daftar password'):
+                st.session_state.pop('new_manager_credentials',None);st.rerun()
     us=s.users(me['id']);st.dataframe(pd.DataFrame(us),hide_index=True)
     st.download_button('Unduh data akun tanpa password',csv_data(us),'akun_nemu.csv','text/csv')
     selection=st.selectbox('Pilih akun untuk dikelola',[u['id'] for u in us],format_func=lambda i:next(u['username'] for u in us if u['id']==i))
