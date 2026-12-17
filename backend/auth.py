@@ -48,6 +48,8 @@ def login(username,password):
         else:c.execute('DELETE FROM login_attempts WHERE username=?',(username,))
     if error:raise AppError('Username atau password salah.')
     return public(r)
+from .request_cache import cached_read
+@cached_read
 def current(actor):
     with connect() as c:
         try:return public(require(c,actor,['admin','mahasiswa','pengurus']))

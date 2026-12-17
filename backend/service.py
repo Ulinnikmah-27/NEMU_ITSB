@@ -33,7 +33,7 @@ def save_answers(actor,a):
     a=validate(a)
     with connect(True) as c:
         require(c,actor,['mahasiswa'])
-        qid=c.execute('INSERT INTO kuesioner(user_id,versi,jawaban,created_at) VALUES(?,?,?,?)',(actor,'2.0',json.dumps(a,ensure_ascii=False),now())).lastrowid
+        qid=c.execute('INSERT INTO kuesioner(user_id,versi,jawaban,created_at) VALUES(?,?,?,?)',(actor,'3.0' if 'pengalaman' in a else '2.0',json.dumps(a,ensure_ascii=False),now())).lastrowid
         return _recommend(c,actor,qid,a)
 def refresh_recommendations(actor):
     with connect(True) as c:
@@ -67,11 +67,15 @@ def register_clubs(actor,ids):
         for uid in ids:
             row=c.execute('SELECT * FROM ukm WHERE id=? AND aktif=1',(uid,)).fetchone()
             if not row or uid not in results:raise AppError('UKM tidak aktif atau belum tercakup dalam rekomendasi. Perbarui rekomendasi dahulu.')
+            from .features import schedule_status,audit,notify
+            if schedule_status(club(row),True)!='Dibuka':raise AppError('Pendaftaran '+row['nama']+' belum dibuka atau sudah ditutup.')
             old=next((r for r in existing if r['ukm_id']==uid),None)
             if old:
                 c.execute("UPDATE pendaftaran SET status='Menunggu',konfirmasi='Belum',catatan='',rekomendasi_id=?,skor=?,created_at=?,updated_at=? WHERE id=?",(rec['id'],results[uid]['skor'],now(),now(),old['id']))
             else:
                 c.execute('INSERT INTO pendaftaran(user_id,ukm_id,periode,rekomendasi_id,skor,created_at,updated_at) VALUES(?,?,?,?,?,?,?)',(actor,uid,period,rec['id'],results[uid]['skor'],now(),now()))
+            audit(c,actor,'Daftar UKM',uid,period)
+            notify(c,actor,'Pendaftaran berhasil',row['nama']+' · status Menunggu. Buka Pendaftaran Saya untuk melihat bukti.')
 
 @cached_read
 def registrations(actor):
@@ -90,6 +94,9 @@ def cancel(actor,rid):
         if r['periode']!=setting(c,'periode'):raise AppError('Periode pendaftaran ini sudah berakhir.')
         c.execute("UPDATE pendaftaran SET status='Dibatalkan',updated_at=? WHERE id=?",(now(),rid))
         c.execute('INSERT INTO hasil_seleksi(pendaftaran_id,actor_id,status,catatan,created_at) VALUES(?,?,?,?,?)',(rid,actor,'Dibatalkan','Dibatalkan mahasiswa',now()))
+        from .features import audit,notify
+        audit(c,actor,'Batalkan pendaftaran',rid)
+        notify(c,actor,'Pendaftaran dibatalkan',f'Pendaftaran #{rid} dibatalkan.')
 def decide(actor,rid,status,note):
     if status not in ['Menunggu','Diterima','Ditolak']:raise AppError('Status tidak valid.')
     if len(note)>2000:raise AppError('Catatan maksimal 2.000 karakter.')
@@ -98,6 +105,7 @@ def decide(actor,rid,status,note):
         r=c.execute('SELECT * FROM pendaftaran WHERE id=?',(rid,)).fetchone()
         if not r or (u['role']=='pengurus' and r['ukm_id']!=u['ukm_id']):raise AppError('Pendaftaran ini bukan kewenanganmu.')
         if r['status']=='Dibatalkan':raise AppError('Pendaftaran sudah dibatalkan mahasiswa.')
+        if r['status']==status and r['catatan']==note:return
         if getattr(c,'is_postgres',False):c.execute('SELECT id FROM ukm WHERE id=? FOR UPDATE',(r['ukm_id'],))
         kuota=club(c.execute('SELECT * FROM ukm WHERE id=?',(r['ukm_id'],)).fetchone()).get('kuota')
         if status=='Diterima' and r['status']!='Diterima' and kuota is not None:
@@ -105,6 +113,9 @@ def decide(actor,rid,status,note):
             if n>=kuota:raise AppError('Kuota UKM sudah penuh.')
         c.execute("UPDATE pendaftaran SET status=?,catatan=?,konfirmasi=CASE WHEN status=? THEN konfirmasi ELSE 'Belum' END,updated_at=? WHERE id=?",(status,note,status,now(),rid))
         c.execute('INSERT INTO hasil_seleksi(pendaftaran_id,actor_id,status,catatan,created_at) VALUES(?,?,?,?,?)',(rid,actor,status,note,now()))
+        from .features import audit,notify
+        audit(c,actor,'Keputusan seleksi',rid,status)
+        notify(c,r['user_id'],'Status pendaftaran diperbarui',f'Pendaftaran #{rid}: {status}. '+note)
 def confirm(actor,rid,choice):
     if choice not in ['Diambil','Dilepas']:raise AppError('Konfirmasi tidak valid.')
     with connect(True) as c:
@@ -115,6 +126,8 @@ def confirm(actor,rid,choice):
         if r['konfirmasi']=='Dilepas':raise AppError('Tawaran yang dilepas tidak dapat diambil kembali. Hubungi pengurus.')
         c.execute('UPDATE pendaftaran SET konfirmasi=?,updated_at=? WHERE id=?',(choice,now(),rid))
         c.execute('INSERT INTO hasil_seleksi(pendaftaran_id,actor_id,status,catatan,created_at) VALUES(?,?,?,?,?)',(rid,actor,'Konfirmasi',choice,now()))
+        from .features import audit
+        audit(c,actor,'Konfirmasi tawaran',rid,choice)
 def history(actor,rid):
     # Daftar yang dapat diakses selalu ditentukan oleh role backend.
     if rid not in {r['id'] for r in registrations(actor)}:raise AppError('Riwayat tidak dapat diakses.')
@@ -133,6 +146,7 @@ def update_profile(actor,nama,prodi,angkatan):
         require(c,actor,['mahasiswa'])
         c.execute('UPDATE users SET nama=?,prodi=?,angkatan=? WHERE id=?',(nama.strip(),prodi.strip(),angkatan,actor))
 def save_club(actor,p):
+    if not p.get('id') and 'pendaftaran' not in p:p['pendaftaran']={'mode':'Tutup manual','buka':None,'tutup':None,'seleksi':None,'uji_coba':False}
     if not re.fullmatch(r'[a-z0-9_\-]{2,50}',p['slug']) or not p['nama'].strip() or not p['kategori'].strip():raise AppError('Isi nama, kategori, dan slug yang valid.')
     for k,opts in [('minat',MINAT),('bakat',BAKAT),('kemampuan',SKILL)]:
         if not isinstance(p[k],list) or any(t not in opts for t in p[k]):raise AppError(f'Tag {k} tidak valid.')
@@ -146,6 +160,8 @@ def save_club(actor,p):
             if p.get('id'):
                 c.execute('UPDATE ukm SET slug=?,nama=?,kategori=?,profil=?,aktif=?,updated_at=? WHERE id=?',(p['slug'],p['nama'],p['kategori'],json.dumps(p,ensure_ascii=False),int(p['aktif']),now(),p['id']))
             else:c.execute('INSERT INTO ukm(slug,nama,kategori,profil,aktif,updated_at) VALUES(?,?,?,?,?,?)',(p['slug'],p['nama'],p['kategori'],json.dumps(p,ensure_ascii=False),int(p['aktif']),now()))
+            from .features import audit
+            audit(c,actor,'Profil dan kriteria UKM',p.get('id') or p['slug'],p['nama'])
         except sqlite3.IntegrityError:raise AppError('Slug sudah digunakan.') from None
 
 def archive_club(actor,uid):
@@ -153,12 +169,16 @@ def archive_club(actor,uid):
         require(c,actor,['admin'])
         # Arsip menjaga pendaftaran dan riwayat; tidak menghapus data yang berelasi.
         c.execute('UPDATE ukm SET aktif=0,updated_at=? WHERE id=?',(now(),uid))
+        from .features import audit
+        audit(c,actor,'Arsip UKM',uid)
 def update_config(actor,weights,period,opened):
     if set(weights)!={'minat','bakat','kemampuan','preferensi','komitmen'} or any(type(v) is not int or not 0<=v<=100 for v in weights.values()) or sum(weights.values())!=100:raise AppError('Bobot harus bilangan bulat dengan total 100%.')
     if not 1<=len(period.strip())<=40:raise AppError('Periode harus 1–40 karakter.')
     with connect(True) as c:
         require(c,actor,['admin'])
         for k,v in [('bobot',weights),('periode',period.strip()),('pendaftaran_buka',bool(opened))]:c.execute('UPDATE settings SET value=? WHERE key=?',(json.dumps(v),k))
+        from .features import audit
+        audit(c,actor,'Pengaturan aplikasi',period,'Pendaftaran '+str(opened))
 def users(actor):
     with connect() as c:
         require(c,actor,['admin'])
@@ -166,7 +186,10 @@ def users(actor):
 def create_manager(actor,username,password,nama,uid):
     with connect(True) as c:
         require(c,actor,['admin'])
-        return create_user(c,username,password,nama,'pengurus',ukm_id=uid)
+        new_id=create_user(c,username,password,nama,'pengurus',ukm_id=uid)
+        from .features import audit
+        audit(c,actor,'Buat akun pengurus',new_id,'UKM '+str(uid))
+        return new_id
 def _protect_admin_account(c,actor,uid):
     source=c.execute('SELECT role FROM users WHERE id=?',(actor,)).fetchone()
     target=c.execute('SELECT role,aktif FROM users WHERE id=?',(uid,)).fetchone()
@@ -183,10 +206,14 @@ def set_user_active(actor,uid,active):
         if not active and target['role']=='admin' and target['aktif']:
             if c.execute("SELECT count(*) FROM users WHERE role='admin' AND aktif=1").fetchone()[0]<=1:raise AppError('Minimal satu admin asli harus tetap aktif.')
         c.execute('UPDATE users SET aktif=? WHERE id=?',(int(active),uid))
+        from .features import audit
+        audit(c,actor,'Status akun',uid,'Aktif' if active else 'Nonaktif')
 def reset_password(actor,uid,new):
     with connect(True) as c:
         require(c,actor,['admin']);_protect_admin_account(c,actor,uid)
         c.execute('UPDATE users SET password_hash=? WHERE id=?',(hash_password(new),uid))
+        from .features import audit
+        audit(c,actor,'Reset password admin',uid,'Password tidak dicatat')
 def save_asset(actor,key,data):
     if len(data)>2*1024*1024:raise AppError('Ukuran logo maksimal 2 MB.')
     try:
@@ -215,3 +242,19 @@ def asset(actor,key):
         logo=ROOT/'assets/logo_nemu.png'
         return logo.read_bytes() if logo.is_file() else None
     return None
+
+def update_club_info(actor,uid,fields):
+    allowed={'deskripsi','syarat','seleksi','jadwal','tempat','kontak'}
+    if set(fields)-allowed or any(not isinstance(v,str) or len(v)>5000 for v in fields.values()):raise AppError('Informasi UKM tidak valid.')
+    with connect(True) as c:
+        manager=require(c,actor,['admin','pengurus'])
+        if manager['role']=='pengurus' and manager['ukm_id']!=uid:raise AppError('UKM ini bukan kewenanganmu.')
+        suffix=' FOR UPDATE' if getattr(c,'is_postgres',False) else ''
+        row=c.execute('SELECT * FROM ukm WHERE id=?'+suffix,(uid,)).fetchone()
+        if not row:raise AppError('UKM tidak ditemukan.')
+        profile=json.loads(row['profil'])
+        if 'jadwal' in fields and fields['jadwal']!=profile.get('jadwal'):profile['jadwal_contoh']=False
+        profile.update(fields)
+        c.execute('UPDATE ukm SET profil=?,updated_at=? WHERE id=?',(json.dumps(profile,ensure_ascii=False),now(),uid))
+        from .features import audit
+        audit(c,actor,'Informasi UKM',uid,', '.join(sorted(fields)))

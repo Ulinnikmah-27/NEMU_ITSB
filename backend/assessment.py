@@ -38,7 +38,11 @@ def prepare(uid):
     with workspace(uid):
         from .db import init_db,connect,now
         from .auth import create_user
-        if key not in _ready:init_db()
+        if key in _ready:
+            with connect() as c:
+                actors={r['role']:r['id'] for r in c.execute("SELECT id,role FROM users WHERE username IN ('penilai_admin','penilai_mahasiswa','penilai_pengurus')")}
+            if set(actors)=={'admin','mahasiswa','pengurus'}:return actors
+        else:init_db()
         with connect(True) as c:
             if getattr(c,'is_postgres',False):c.execute('SELECT pg_advisory_xact_lock(782670044)')
             if not c.execute('SELECT 1 FROM users LIMIT 1').fetchone():
@@ -61,7 +65,7 @@ def reset(admin,uid):
     # Only data inside the authenticated target's private assessment scope is deleted.
     with workspace(uid):
         with connect(True) as c:
-            for table in ['hasil_seleksi','pendaftaran','rekomendasi','kuesioner','login_attempts','assets','users','ukm','settings']:
+            for table in ['notifications','favorites','announcements','audit_log','password_requests','hasil_seleksi','pendaftaran','rekomendasi','kuesioner','login_attempts','assets','users','ukm','settings']:
                 c.execute('DELETE FROM '+table)
     from .db import identity
     _ready.discard((identity(),uid))

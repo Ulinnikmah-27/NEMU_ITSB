@@ -7,8 +7,10 @@ def runtime_key():
     # A password change must get a new pool; raw passwords are never used as log keys.
     raw=[identity(),os.environ.get('NEMU_PG_PASSWORD',''),os.environ.get('NEMU_PG_TEST_DSN','')]
     return hashlib.sha256(json.dumps(raw).encode()).hexdigest()
-def _configure(conn):
-    conn.execute("SET search_path TO nemu, pg_catalog; SET statement_timeout TO '20s'; SET lock_timeout TO '15s'",prepare=False)
+def _configure(conn,schema):
+    from psycopg import sql
+    conn.execute(sql.SQL('SET search_path TO {}, pg_catalog').format(sql.Identifier(schema)))
+    conn.execute("SET statement_timeout TO '20s'; SET lock_timeout TO '15s'",prepare=False)
     conn.commit()
 def get_pool():
     from psycopg_pool import ConnectionPool
@@ -24,7 +26,9 @@ def get_pool():
             if any(not os.environ.get(k) for k in ['NEMU_PG_HOST','NEMU_PG_USER','NEMU_PG_PASSWORD']):raise RuntimeError('Koneksi aplikasi belum dikonfigurasi lengkap.')
             conninfo='';kwargs=dict(host=os.environ['NEMU_PG_HOST'].strip(),port=int(os.environ.get('NEMU_PG_PORT','5432')),user=os.environ['NEMU_PG_USER'].strip(),password=os.environ['NEMU_PG_PASSWORD'],dbname=os.environ.get('NEMU_PG_DBNAME','postgres'),sslmode='require',connect_timeout=12)
         kwargs.update(row_factory=dict_row,prepare_threshold=None)
-        pool=ConnectionPool(conninfo=conninfo,kwargs=kwargs,min_size=1,max_size=4,max_idle=120,max_lifetime=1800,timeout=15,configure=_configure,name='nemu',open=False)
+        from .assessment_context import current_schema
+        schema=current_schema()
+        pool=ConnectionPool(conninfo=conninfo,kwargs=kwargs,min_size=1,max_size=4,max_idle=120,max_lifetime=1800,timeout=15,configure=lambda conn:_configure(conn,schema),name='nemu',open=False)
         try:pool.open(wait=True,timeout=15)
         except Exception:
             pool.close();raise RuntimeError('Koneksi layanan data belum tersedia. Coba lagi sebentar atau hubungi admin.') from None

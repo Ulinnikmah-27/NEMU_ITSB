@@ -42,13 +42,10 @@ def connect(write=False):
     from .postgres import Connection
     from .pool import connection
     with connection() as raw:
-        from .assessment_context import current_schema
-        from psycopg import sql
-        raw.execute(sql.SQL('SET LOCAL search_path TO {}, pg_catalog').format(sql.Identifier(current_schema())))
         yield Connection(raw,write)
     if write:invalidate()
 
-def init_db():
+def _init_base():
     if mode()=='sqlite':
         from .sqlite_db import init_db as local_init
         local_init();return
@@ -85,3 +82,8 @@ def identity():
     from .assessment_context import current_schema
     fields.append(current_schema())
     return hashlib.sha256(json.dumps(fields).encode()).hexdigest()
+
+def init_db():
+    _init_base()
+    from .features import initialize
+    initialize()
