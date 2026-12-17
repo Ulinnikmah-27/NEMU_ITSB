@@ -1,3 +1,4 @@
+from .theme_modes import chart as themed_chart, table as themed_table
 """Grafik interaktif dan interpretasi yang hanya menggunakan angka dari data aktual."""
 import json
 import pandas as pd
@@ -8,15 +9,15 @@ COLORS=['#6c55c7','#4588bd','#e7b849','#60a88d','#c186b0']
 LABELS={'minat':'Minat','bakat':'Bakat','kemampuan':'Kemampuan','preferensi':'Preferensi','komitmen':'Komitmen'}
 def plot(frame,x,y,title,horizontal=False):
     fig=px.bar(frame,x=x,y=y,orientation='h' if horizontal else 'v',color_discrete_sequence=COLORS,text_auto=True,title=title)
-    fig.update_layout(height=max(330,len(frame)*35+130) if horizontal else 340,margin=dict(l=10,r=15,t=60,b=20),paper_bgcolor='rgba(0,0,0,0)',plot_bgcolor='#ffffff',font=dict(color='#253455',family='sans-serif'),title_font_size=16,showlegend=False)
+    fig.update_layout(height=max(330,len(frame)*35+130) if horizontal else 340,margin=dict(l=10,r=15,t=60,b=20),paper_bgcolor='rgba(0,0,0,0)',plot_bgcolor='#ffffff',font=dict(color='#253455',family='Inter, sans-serif'),title_font_size=16,showlegend=False)
     if horizontal:fig.update_yaxes(autorange='reversed')
-    st.plotly_chart(fig,use_container_width=True)
+    themed_chart(fig,use_container_width=True)
 def status_chart(rows):
     frame=pd.DataFrame(rows);frame=frame[frame['Jumlah']>0]
     fig=px.pie(frame,names='Status',values='Jumlah',hole=.65,color='Status',color_discrete_map={'Menunggu':'#7960d6','Diterima':'#1aa990','Ditolak':'#ef7979'})
     fig.update_traces(textinfo='percent',hovertemplate='%{label}: %{value} pendaftaran (%{percent})<extra></extra>')
-    fig.update_layout(height=320,margin=dict(l=15,r=15,t=20,b=20),paper_bgcolor='white',font=dict(color='#253455'),legend_title_text='')
-    st.plotly_chart(fig,use_container_width=True)
+    fig.update_layout(height=320,margin=dict(l=15,r=15,t=20,b=20),paper_bgcolor='white',font=dict(color='#253455',family='Inter, sans-serif'),legend_title_text='')
+    themed_chart(fig,use_container_width=True)
 
 def recommendation_text(data):
     if not data:return 'Belum ada hasil rekomendasi. Isi kuesioner terlebih dahulu.'
@@ -46,7 +47,7 @@ def personal(d):
     st.subheader('Status pilihanmu pada periode ini')
     if d['pendaftaran']:
         plot(pd.DataFrame(d['status']),'Status','Jumlah','Status pendaftaran UKM milikmu')
-        st.write('**Analisis:** '+d['narasi_status']);st.dataframe(pd.DataFrame(d['pilihan']),hide_index=True)
+        st.write('**Analisis:** '+d['narasi_status']);themed_table(pd.DataFrame(d['pilihan']),hide_index=True)
         st.caption('Persentase hanya merangkum keputusan yang sudah ada dan bukan prediksi hasil pilihan lain.')
     else:st.info('Belum ada pendaftaran yang tidak dibatalkan pada periode ini. Pilih UKM melalui menu Rekomendasi.')
 
@@ -90,7 +91,7 @@ def render_analytics(me,compact=False):
         st.subheader('Pendaftaran terbaru')
         if current:
             fields=[k for k in ['mahasiswa','ukm','status','created_at'] if k in current[0]]
-            st.dataframe(pd.DataFrame([{k:r[k] for k in fields} for r in sorted(current,key=lambda r:r['id'],reverse=True)[:5]]),hide_index=True,use_container_width=True)
+            themed_table(pd.DataFrame([{k:r[k] for k in fields} for r in sorted(current,key=lambda r:r['id'],reverse=True)[:5]]),hide_index=True,use_container_width=True)
         st.caption('Buka Analisis untuk grafik lengkap atau Pendaftaran untuk keputusan seleksi.')
         return
     st.subheader('1. Proses seleksi')
@@ -102,7 +103,7 @@ def render_analytics(me,compact=False):
         frame=pd.DataFrame(d['ukm']).melt(id_vars='UKM',var_name='Keterangan',value_name='Jumlah')
         fig=px.bar(frame,x='Jumlah',y='UKM',color='Keterangan',orientation='h',barmode='group',color_discrete_sequence=COLORS[:2],text_auto=True)
         fig.update_layout(height=max(380,len(d['ukm'])*48+130),legend_title_text='',margin=dict(l=10,r=15,t=30,b=20));fig.update_yaxes(autorange='reversed')
-        st.plotly_chart(fig,use_container_width=True);st.write('**Analisis:** '+d['narasi_ukm'])
+        themed_chart(fig,use_container_width=True);st.write('**Analisis:** '+d['narasi_ukm'])
         st.caption('Grafik memuat UKM yang sudah memiliki pendaftaran pada periode ini. Diterima adalah bagian dari pendaftar, sehingga kedua seri tidak dijumlahkan.')
     else:
         if d['kuota'] is None:st.info('Kuota UKM belum dikonfirmasi, sehingga persentase keterisian kuota belum dihitung.')
@@ -124,12 +125,12 @@ def render_analytics(me,compact=False):
         daily['Tanggal']=pd.to_datetime(daily['Tanggal'])
         daily=daily.set_index('Tanggal').reindex(pd.date_range(daily['Tanggal'].min(),daily['Tanggal'].max()),fill_value=0).rename_axis('Tanggal').reset_index()
         fig=px.line(daily,x='Tanggal',y='Jumlah',markers=True,color_discrete_sequence=['#7160ce'],title='Jumlah pendaftaran per hari (WIB)')
-        fig.update_layout(height=320,paper_bgcolor='white',plot_bgcolor='white',font=dict(color='#253455'));fig.update_yaxes(rangemode='tozero',dtick=1)
-        st.plotly_chart(fig,use_container_width=True)
+        fig.update_layout(height=320,paper_bgcolor='white',plot_bgcolor='white',font=dict(color='#253455',family='Inter, sans-serif'));fig.update_yaxes(rangemode='tozero',dtick=1)
+        themed_chart(fig,use_container_width=True)
     else:plot(daily,'Tanggal','Jumlah','Jumlah pendaftaran per hari (WIB)')
     st.write('**Analisis:** '+d['narasi_harian'])
     with st.expander('Lihat data ringkasan untuk laporan'):
-        st.dataframe(pd.DataFrame(d['ukm']),hide_index=True)
+        themed_table(pd.DataFrame(d['ukm']),hide_index=True)
         # Ekspor agregat, tidak memuat identitas mahasiswa.
         from .views import csv_data
         st.download_button('Unduh ringkasan UKM CSV',csv_data(d['ukm']),'analisis_ukm_nemu.csv','text/csv')

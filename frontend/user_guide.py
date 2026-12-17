@@ -1,6 +1,24 @@
 """Detailed, role-specific instructions with collapsible sections."""
 import streamlit as st
 COMMON=[
+('Tema Terang dan Gelap', """Gunakan **Tema tampilan** di bagian atas halaman. Terang memakai pegunungan dan kartu kaca; Gelap memakai navy dengan aksen biru–ungu.
+Pilihan berlaku pada sesi browser ini untuk Masuk/DAFTAR dan seluruh POV, termasuk dosen. Berganti tema tidak mereset menu atau formulir dan tidak mengubah data. Pilihan tetap dipakai saat pindah POV dan logout dalam sesi yang sama. Tab/browser atau sesi baru kembali ke Terang.
+Grafik dan warna sel tabel menyesuaikan pilihan. Beberapa bagian native tabel seperti header/toolbar mengikuti komponen Streamlit agar tetap dapat dibaca. Kolom input tetap bergaris pada kedua tema."""),
+('Pembaruan tampilan dan menu', """Tema pegunungan dengan kartu terang dan font Inter/Plus Jakarta Sans digunakan pada seluruh POV. Garis batas kolom selalu terlihat. Maskot penjelajah di login merespons kursor tanpa membaca isi formulir; gerakan dikurangi pada perangkat yang mengaktifkan minim animasi.
+Tanggal di halaman mengikuti WIB saat halaman dimuat ulang. Menu sidebar tidak memuat ulang dua kali hanya untuk berpindah halaman. Tombol Muat ulang data mengambil informasi terbaru dari perangkat lain."""),
+('Jadwal dan pendaftaran UKM', """Buka **Jadwal UKM** untuk tanggal buka, tutup, seleksi dan status Dibuka/Belum Dibuka/Ditutup. Tanggal tutup berlaku sampai 23.59 WIB. Pengaturan tutup global tetap berlaku untuk semua UKM.
+Jadwal berlabel **uji coba** adalah permisalan, bukan pengumuman resmi. Lima UKM memiliki jadwal contoh mulai 18–21 Desember 2026; UKM lain belum ditentukan. Setelah tanggal contoh lewat, UKM itu akan ditutup sampai pengelola memperbarui jadwalnya.
+Mahasiswa dapat membuka **Katalog UKM → Lihat Detail → Daftar UKM**. Isi kuesioner dahulu jika belum ada rekomendasi. Centang konfirmasi; setelah berhasil, Pendaftaran terbuka otomatis dan bukti/riwayat bisa diunduh sebagai TXT. Maksimal dua pilihan per periode dan tidak boleh duplikat. Tombol hanya aktif saat UKM dibuka; backend juga memeriksa jadwal saat menyimpan.
+Pengurus mengatur jadwal pada Profil UKM sendiri. Admin dapat mengatur seluruh UKM pada Kelola UKM/Jadwal UKM. Buka manual hanya dipakai jika pengelola memang menyetujui uji coba saat itu."""),
+('Favorit, pengumuman dan notifikasi', """Mahasiswa dapat menekan Simpan favorit di katalog, lalu membuka **UKM Favorit**. Favorit tidak sama dengan pendaftaran.
+**Pengumuman** menampilkan informasi dari UKM. Pengurus hanya menerbitkan untuk UKM sendiri, admin untuk seluruh UKM. Pengumuman dikirim ke Notifikasi pengguna yang sudah mendaftar atau menyimpan favorit pada UKM itu.
+**Notifikasi** juga menampilkan pendaftaran berhasil dan perubahan keputusan seleksi. Klik Tandai sudah dibaca. Ini notifikasi dalam web, bukan email/push perangkat; muat ulang halaman untuk melihat perubahan dari perangkat lain."""),
+('Bantuan lupa password', """Di halaman login buka **Lupa password?**, masukkan username, kontak dan keterangan kepemilikan. Jangan memasukkan password database atau password lama.
+Pengelola memverifikasi kepemilikan melalui kontak yang terpisah sebelum mengganti password. Tidak ada tautan email otomatis dan mengetahui username saja tidak cukup untuk mereset.
+Admin membuka **Pusat Admin → Permintaan lupa password**, menghubungi pengguna, mencentang verifikasi, lalu menyimpan password pengganti dan memberikannya secara pribadi. Permintaan tidak valid dapat ditutup. Kontak bantuan dapat diatur dengan NEMU_HELP_CONTACT pada Secrets."""),
+('Pusat Admin dan pemeriksaan informasi', """Pusat Admin menampilkan informasi UKM yang belum lengkap, antrean pemulihan password, dan catatan perubahan sejak pembaruan ini. Data contoh diberi penanda sampai pengurus mengonfirmasi informasinya.
+Pendaftar dapat difilter berdasarkan status, periode, prodi dan pencarian. Pengurus melihat kuota serta kursi tersisa untuk UKM sendiri. Setiap keputusan seleksi dan tindakan pembatalan/konfirmasi memerlukan pemeriksaan pengguna sebelum disimpan."""),
+
 ('Akses aplikasi dan navigasi', '''**Tujuan:** mengenali halaman dan menu NEMU.
 1. Buka web NEMU melalui browser dengan koneksi internet.
 2. Pilih **Masuk** untuk akun yang sudah ada atau **DAFTAR** untuk akun mahasiswa baru.
@@ -13,7 +31,7 @@ COMMON=[
 2. Buat username 3–32 karakter berupa huruf, angka atau underscore, tanpa spasi. Username dan NIM harus belum dipakai.
 3. Buat password 8–128 karakter, lalu ulangi dengan nilai sama.
 4. Baca dan centang persetujuan penggunaan profil serta jawaban untuk rekomendasi dan seleksi UKM pilihan.
-5. Klik **Buat akun mahasiswa**. Tunggu pesan berhasil, lalu buka tab **Masuk**.
+5. Klik **Buat akun mahasiswa**. Setelah berhasil, aplikasi otomatis membuka **Masuk** dan mengisi username. Ketik password untuk login.
 6. Masukkan username dan password lalu klik **Masuk**. Ikon mata membantu memeriksa ketikan; gunakan dengan memperhatikan orang di sekitar.
 **Simpan password browser:** jika browser menawarkan penyimpanan, gunakan hanya pada perangkat pribadi. Username dan password dapat diisi otomatis pada kunjungan berikutnya. Tawaran bergantung pada browser; NEMU tidak bisa memaksanya. Jika tidak muncul setelah daftar, coba login terlebih dahulu.
 **Jika gagal:** periksa kolom wajib, pilihan prodi, Caps Lock dan spasi. Jangan mendaftar ulang jika akun sudah ada.''')]
@@ -26,12 +44,12 @@ Jika NIM keliru, hubungi admin. Profil yang akurat membantu pencatatan pendaftar
 ('Mengisi kuesioner langkah demi langkah', '''**Tujuan:** menghasilkan rekomendasi berdasarkan kondisi diri.
 1. Buka **Kuesioner**, isi semester yang sedang dijalani.
 2. Pilih **1–3 minat**, maksimal tiga bakat atau karakter, dan maksimal tiga kemampuan. Kemampuan boleh kosong.
-3. Pilih tingkat pengalaman: Pemula, Menengah atau Mahir.
+3. Setiap kemampuan yang dipilih menampilkan slider pengalaman sendiri: Pemula, Menengah atau Mahir. Nilai dapat berbeda untuk masing-masing kemampuan.
 4. Pilih pola kegiatan: individu, kelompok atau keduanya.
 5. Pilih ruangan: indoor, outdoor atau keduanya.
 6. Pilih komitmen waktu: rendah untuk kegiatan sesekali; sedang untuk kegiatan rutin dengan fleksibilitas; tinggi untuk kesiapan latihan/pertemuan dan persiapan tambahan. Ini kategori kualitatif, bukan jumlah jam.
-7. Periksa jawaban dan klik **Simpan dan hitung rekomendasi**.
-8. Setelah berhasil, buka **Rekomendasi**.
+7. Periksa jawaban dan klik **Simpan dan lihat rekomendasi**.
+8. Setelah berhasil, halaman **Rekomendasi** terbuka otomatis.
 **Tips:** karakter kerja sama berbeda dari kemampuan seperti bermain musik. Jawab sesuai kondisi diri; pemula tetap dapat mengeksplorasi UKM. Jika preferensi berubah, buka kembali kuesioner dan simpan jawaban baru. Perbaiki pesan validasi jika formulir belum dapat dikirim.'''),
 ('Membaca katalog UKM', '''1. Buka **Katalog UKM** dan gunakan pencarian nama, kegiatan atau minat.
 2. Buka detail UKM untuk membaca kegiatan, kategori, minat, bakat pendukung, kemampuan, keterbukaan bagi pemula, pola/ruangan, komitmen, syarat, seleksi dan kuota.
@@ -69,7 +87,8 @@ Periksa keputusan sebelum menyimpan. Jika diterima dua UKM, kamu dapat mengambil
 3. Baca narasi di bawah grafik; data hanya mencakup akun sendiri.
 Jika belum ada data, kirim kuesioner atau lakukan pendaftaran sesuai kebutuhan. Data kosong tidak diganti angka contoh pada akun pengguna biasa.''')]
 MANAGER=[
-('Dashboard dan hak akses pengurus', '''Akun pengurus dihubungkan dengan UKM tertentu oleh admin. Periksa nama UKM dan periode pada Dashboard.
+('Dashboard dan hak akses pengurus', '''Buka **Profil UKM → Edit Informasi** untuk memperbarui deskripsi, persyaratan, tahapan seleksi, jadwal, tempat dan kontak. Klik **Simpan Perubahan**; katalog dan profil menggunakan informasi terbaru. Pengurus hanya dapat memperbarui UKM yang ditugaskan.
+Akun pengurus dihubungkan dengan UKM tertentu oleh admin. Periksa nama UKM dan periode pada Dashboard.
 Buka **Katalog UKM** untuk membaca profil. Jika salah UKM atau informasi perlu diubah dan tidak ada formulir pengeditan, hubungi admin. Pengurus tidak mempunyai akses pengelolaan seluruh UKM.'''),
 ('Memeriksa pendaftar dan menetapkan hasil', '''1. Buka **Pendaftar UKM** dan periksa periode serta data mahasiswa.
 2. Baca informasi pendukung yang tersedia. Lakukan seleksi sesuai ketentuan UKM; skor rekomendasi bukan satu-satunya dasar penilaian.
@@ -139,3 +158,5 @@ def render_guide(me=None):
     topics=COMMON+(ADMIN if role=='admin' else MANAGER if role=='pengurus' else STUDENT)+EXTRA
     for i,(title,body) in enumerate(topics,1):
         with st.expander(f'{i}. {title}',expanded=False):st.markdown(body)
+
+# Jawaban lama tanpa pengalaman per kemampuan tetap didukung oleh backend.

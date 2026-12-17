@@ -16,7 +16,7 @@ def guide_dialog():
 
 def auth_page():
     st.markdown('''<style>
-    .stApp{background:radial-gradient(ellipse at 10% 20%,#e4e4ff 0,transparent 48%),#f4f5fc;}
+
     .block-container{max-width:1220px;padding-top:3.8rem;padding-bottom:1rem;}
     [data-testid="stSidebar"],[data-testid="stExpandSidebarButton"]{display:none!important;}
     .st-key-auth_form{background:rgba(255,255,255,.97);padding:28px;border-radius:0 26px 26px 0;border:1px solid #e6e7f4;box-shadow:0 15px 45px #29365c12;}
@@ -25,7 +25,7 @@ def auth_page():
     .st-key-auth_form [data-testid="stVerticalBlock"]{gap:.55rem;}
     .st-key-auth_form [data-testid="stFormSubmitButton"] button{width:100%;background:linear-gradient(110deg,#7052cc,#5140ab);border:0;min-height:44px;}
     .st-key-auth_form [data-testid="stFormSubmitButton"] button p{color:white!important;font-weight:650;}
-    .st-key-auth_form [data-testid="stExpander"]{background:#f2efff;border:1px solid #e2ddfa;border-radius:12px;}
+    .st-key-auth_form [data-testid="stExpander"]{border-radius:12px;}
     .nemu-intro{min-height:555px;box-sizing:border-box;border-radius:26px 0 0 26px;padding:40px 38px;background:radial-gradient(circle at 105% 0%,#aa91ec66 0,transparent 42%),linear-gradient(135deg,#183773,#5941b3);position:relative;overflow:hidden;color:white;}
     .intro-logo{display:flex;align-items:center;gap:18px;margin-bottom:32px;}
     .intro-logo img{width:90px;height:90px;object-fit:contain;background:white;border-radius:16px;padding:6px;box-sizing:border-box;}
@@ -39,35 +39,58 @@ def auth_page():
     </style>''',unsafe_allow_html=True)
     left,right=st.columns([1.08,1],gap='small')
     with left:
-        logo=base64.b64encode((ROOT/'assets/logo_nemu.png').read_bytes()).decode()
-        st.markdown(f'''<section class="nemu-intro"><div class="intro-logo"><img src="data:image/png;base64,{logo}" alt="Logo NEMU"><div><strong>NEMU</strong><small>Navigasi Eksplorasi Minat UKM<br>Institut Teknologi Sains Bandung</small></div></div><h1>Temukan UKM yang sesuai dengan minatmu.</h1><p>Kenali potensi, jelajahi komunitas, dan mulai perjalananmu bersama NEMU.</p><div class="intro-steps"><span>⌕ &nbsp; Kenali Minat</span><span>♧ &nbsp; Temukan UKM</span><span>↗ &nbsp; Mulai Bergabung</span></div><div class="intro-route"></div><div class="intro-plane">➤</div></section>''',unsafe_allow_html=True)
+        from .mascot import render
+        render()
     with right,st.container(key='auth_form'):
         st.subheader('Selamat datang di NEMU')
         st.caption('Masuk untuk mulai mengeksplorasi UKM.')
-        a,b=st.tabs(['Masuk','DAFTAR'])
-        with a,st.form('login'):
-            un=st.text_input('Username',autocomplete='username',key='login_username')
-            pw=st.text_input('Password',type='password',autocomplete='current-password',key='login_password')
-            if st.form_submit_button('Masuk',type='primary'):
-                try:
-                    user=auth.login(un,pw)
-                    # Do not retain submitted passwords in the long-lived session state.
-                    st.session_state['uid']=user['id'];st.session_state['login_at']=time.time();st.session_state['clear_login_password']=True;st.rerun()
-                except auth.AppError as e:st.error(str(e))
-        with b,st.form('register',clear_on_submit=False):
-            nama=st.text_input('Nama lengkap',autocomplete='name');nim=st.text_input('NIM')
-            prodi=st.selectbox('Program studi',PROGRAM_STUDI,index=None,placeholder='Pilih program studi')
-            angkatan=st.text_input('Angkatan',placeholder='2025')
-            username=st.text_input('Username baru',autocomplete='username')
-            p1=st.text_input('Password baru (minimal 8 karakter)',type='password',autocomplete='new-password')
-            p2=st.text_input('Ulangi password',type='password',autocomplete='new-password')
-            consent=st.checkbox('Saya setuju profil dan jawaban digunakan untuk rekomendasi; pengurus UKM pilihan saya dapat melihat jawaban untuk seleksi.')
-            if st.form_submit_button('Buat akun mahasiswa',type='primary'):
-                if p1!=p2:st.error('Password tidak sama.')
-                elif not consent:st.error('Persetujuan penggunaan data diperlukan untuk melanjutkan.')
-                else:
-                    try:auth.register(username,p1,nama,nim,prodi,angkatan);st.success('Akun berhasil dibuat! Buka tab Masuk dan gunakan username serta password yang baru didaftarkan.')
-                    except auth.AppError as e:st.error(str(e))
+        if st.session_state.pop('registered_redirect',False):
+            st.session_state['auth_section']='Masuk'
+            st.session_state['login_username']=st.session_state.pop('registered_username','')
+            st.session_state['registration_notice']=True
+        section=st.radio('Akses akun',['Masuk','DAFTAR'],horizontal=True,key='auth_section',label_visibility='collapsed')
+        if st.session_state.pop('registration_notice',False):st.success('Akun berhasil dibuat. Silakan masuk dengan password yang baru kamu buat.')
+        if section=='Masuk':
+          with st.form('login'):
+              un=st.text_input('Username',autocomplete='username',key='login_username')
+              pw=st.text_input('Password',type='password',autocomplete='current-password',key='login_password')
+              if st.form_submit_button('Masuk',type='primary'):
+                  try:
+                      user=auth.login(un,pw)
+                      # Do not retain submitted passwords in the long-lived session state.
+                      st.session_state['uid']=user['id'];st.session_state['login_at']=time.time();st.session_state['clear_login_password']=True;st.rerun()
+                  except auth.AppError as e:st.error(str(e))
+        if section=='DAFTAR':
+          with st.form('register',clear_on_submit=True):
+              nama=st.text_input('Nama lengkap',autocomplete='name');nim=st.text_input('NIM')
+              prodi=st.selectbox('Program studi',PROGRAM_STUDI,index=None,placeholder='Pilih program studi')
+              angkatan=st.text_input('Angkatan',placeholder='2025')
+              username=st.text_input('Username baru',autocomplete='username')
+              p1=st.text_input('Password baru (minimal 8 karakter)',type='password',autocomplete='new-password')
+              p2=st.text_input('Ulangi password',type='password',autocomplete='new-password')
+              consent=st.checkbox('Saya setuju profil dan jawaban digunakan untuk rekomendasi; pengurus UKM pilihan saya dapat melihat jawaban untuk seleksi.')
+              if st.form_submit_button('Buat akun mahasiswa',type='primary'):
+                  if p1!=p2:st.error('Password tidak sama.')
+                  elif not consent:st.error('Persetujuan penggunaan data diperlukan untuk melanjutkan.')
+                  else:
+                      try:
+                        auth.register(username,p1,nama,nim,prodi,angkatan)
+                        st.session_state['registered_username']=username
+                        st.session_state['registered_redirect']=True;st.rerun()
+                      except auth.AppError as e:st.error(str(e))
+        with st.expander('Lupa password?'):
+            st.write('Ajukan bantuan pemulihan. Admin akan memverifikasi kepemilikan akun sebelum mengganti password.')
+            st.caption(_secret('NEMU_HELP_CONTACT','Hubungi tim pengelola NEMU untuk tindak lanjut.'))
+            with st.form('forgot_password',clear_on_submit=True):
+                username=st.text_input('Username akun yang ingin dipulihkan',key='recovery_username')
+                contact=st.text_input('Kontak yang dapat dihubungi',key='recovery_contact',max_chars=180)
+                reason=st.text_area('Keterangan kepemilikan akun (jangan tulis password)',max_chars=500)
+                if st.form_submit_button('Ajukan pemulihan'):
+                    from backend.features import request_password
+                    try:
+                        request_password(username,contact,reason)
+                        st.success('Jika data sesuai, permintaan akan ditinjau pengelola. Hubungi pengelola melalui kontak yang tersedia; tidak ada email otomatis.')
+                    except auth.AppError as exc:st.error(str(exc))
         with st.expander('🎓 Akun untuk Dosen',expanded=True):
             st.caption('Satu akun untuk mencoba Mahasiswa, Pengurus UKM, dan Admin. Aktivitas penilaian saling terhubung dan tersimpan, terpisah dari pengguna asli.')
             st.text('Username: '+_secret('NEMU_DEMO_USERNAME','dosen_nemu'))

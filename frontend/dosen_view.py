@@ -29,6 +29,10 @@ def render_dosen_form(me):
                 if st.form_submit_button('Bersihkan data penilaian'):
                     if not yes:st.error('Centang konfirmasi pembersihan terlebih dahulu.')
                     else:
-                        try:reset(me['id'],uid);st.success('Data penilaian dibersihkan. Akun login dosen dan data asli tetap ada.')
+                        try:
+                            reset(me['id'],uid)
+                            from frontend.runtime import prepare_trials
+                            prepare_trials.clear()
+                            st.success('Data penilaian dibersihkan. Akun login dosen dan data asli tetap ada.')
                         except AppError as exc:st.error(str(exc))
         st.caption('Setelah penilaian selesai, nonaktifkan akun dosen di daftar akun dan hapus NEMU_DEMO_PASSWORD dari Secrets agar password tidak ditampilkan lagi.')

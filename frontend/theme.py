@@ -64,7 +64,12 @@ button[kind="primary"]{background:linear-gradient(110deg,#6c55c7,#5142a6);border
 </style>'''
 
 def setup(me=None):
+    from .theme_modes import select_theme,is_dark
+    select_theme()
     st.markdown(CSS,unsafe_allow_html=True)
+    from .club_art import stylesheet
+    st.markdown(stylesheet(),unsafe_allow_html=True)
+    st.markdown(visual_styles(is_dark()),unsafe_allow_html=True)
 
 def hero(me=None):
     logo=ROOT/'assets/logo_nemu.png'
@@ -75,3 +80,34 @@ def hero(me=None):
     emblem=('data:image/png;base64,'+base64.b64encode(data).decode()) if data else ''
     image=f'<img src="{emblem}" alt="Logo NEMU" style="width:140px;height:140px;object-fit:contain;border-radius:16px;flex-shrink:0">' if emblem else ''
     st.markdown(f'<div class="hero" style="display:flex;align-items:center;gap:24px;flex-wrap:wrap">{image}<div><h1>NEMU</h1><p>Navigasi Eksplorasi Minat UKM · Institut Teknologi Sains Bandung</p><p>Temukan minat, kenali potensi, dan pilih komunitasmu.</p></div></div>',unsafe_allow_html=True)
+
+from functools import lru_cache
+@lru_cache(maxsize=2)
+def visual_styles(dark=False):
+    fonts=[]
+    for name,family,weight in [('Inter-Regular','Inter','400'),('Inter-SemiBold','Inter','600'),('PlusJakartaSans-Bold','Plus Jakarta Sans','700')]:
+        encoded=base64.b64encode((ROOT/'assets/fonts'/(name+'.woff2')).read_bytes()).decode()
+        fonts.append('@font-face{font-family:"'+family+'";font-style:normal;font-weight:'+weight+';font-display:swap;src:url(data:font/woff2;base64,'+encoded+') format("woff2");}')
+    background=base64.b64encode((ROOT/'assets/background.webp').read_bytes()).decode()
+    from .theme_modes import DARK_CSS
+    overlay='linear-gradient(135deg,#071024ed,#152444e3)' if dark else 'linear-gradient(120deg,#f5f8fb88,#e3f3f066)'
+    return '<style>'+''.join(fonts)+'.stApp{background:'+overlay+',url(data:image/webp;base64,'+background+') center/cover fixed!important;}'+GLASS_CSS+(DARK_CSS if dark else '')+'</style>'
+GLASS_CSS="""
+html,body,.stApp,input,textarea,button,[data-baseweb="select"]{font-family:'Inter',system-ui,sans-serif!important;}
+h1,h2,h3,h4,.catalog-title,.summary-value{font-family:'Plus Jakarta Sans','Inter',system-ui,sans-serif!important;letter-spacing:-.025em!important;color:#172b49;}
+[data-testid="stMain"] p,[data-testid="stMain"] label{color:#20364d!important;line-height:1.65;}
+[data-testid="stMain"] [data-testid="stCaptionContainer"] p{color:#465d70!important;}
+[data-testid="stMain"] [data-testid="stForm"],[data-testid="stMain"] [data-testid="stExpander"],[data-testid="stMain"] [data-testid="stVerticalBlockBorderWrapper"]>div,.summary-card,[data-testid="stMetric"],[data-testid="stPlotlyChart"],.st-key-auth_form{background:rgba(255,255,255,.9)!important;border:1px solid #ffffffee!important;border-radius:18px;box-shadow:0 7px 24px #153e5520;backdrop-filter:blur(12px);}
+[data-testid="stSidebar"]{background:linear-gradient(170deg,#153e57f5,#254064f5,#126470ee)!important;}
+[data-testid="stTextInput"] [data-baseweb="input"],[data-testid="stNumberInput"] [data-baseweb="input"],[data-testid="stTextArea"] [data-baseweb="textarea"],[data-testid="stSelectbox"] [data-baseweb="select"]>div,[data-testid="stMultiSelect"] [data-baseweb="select"]>div{border:1.5px solid #70869e!important;border-radius:10px!important;background:#fffffff5!important;box-shadow:0 1px 3px #18324b10!important;opacity:1!important;}
+[data-testid="stTextInput"] [data-baseweb="input"]:focus-within,[data-testid="stTextArea"] [data-baseweb="textarea"]:focus-within,[data-baseweb="select"]:focus-within{outline:2px solid #7568c7!important;outline-offset:1px;}
+input,textarea{color:#172b49!important;}input::placeholder,textarea::placeholder{color:#62768b!important;opacity:1!important;}
+button:focus-visible,a:focus-visible{outline:3px solid #e9aa2c!important;outline-offset:3px!important;}
+[data-testid="stMain"] [data-testid="stButton"] button[kind="secondary"]{background:#ffffffe8!important;border:1px solid #9aaec2!important;color:#26365c!important;transition:transform .15s,box-shadow .15s;}
+[data-testid="stMain"] [data-testid="stButton"] button:hover{transform:translateY(-2px);box-shadow:0 4px 12px #24485f24;}
+[data-testid="stMain"] button[kind="primary"] p,[data-testid="stMain"] button[kind="primary"] span{color:#fff!important;}
+.workspace-heading{padding:20px;background:#ffffffba;border:1px solid white;border-radius:18px;backdrop-filter:blur(8px);}
+.st-key-auth_form{border-radius:24px!important;}.catalog-cover{background:#ffffffcb!important;}
+@media(max-width:700px){.block-container{padding-left:1rem!important;padding-right:1rem!important}.workspace-heading{padding:15px}.workspace-badge{font-size:11px}input,textarea{font-size:16px!important;}.stApp{background-attachment:scroll!important;}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important;}}
+"""

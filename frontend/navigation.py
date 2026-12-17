@@ -2,7 +2,7 @@
 import base64,html
 import streamlit as st
 from backend.service import asset
-ICONS={'Panduan Penggunaan':'menu_book','Dashboard':'space_dashboard','Analisis':'bar_chart','Profil':'person','Kuesioner':'quiz','Katalog UKM':'groups','Rekomendasi':'explore','Pendaftaran':'assignment','Keamanan akun':'shield','Kelola UKM':'groups','Logo dan aset':'palette','Kelola akun':'manage_accounts','Riwayat rekomendasi':'history','Pengaturan':'settings','Pendaftar UKM':'assignment_ind'}
+ICONS={'Jadwal UKM':'event','UKM Favorit':'favorite','Notifikasi':'notifications','Pengumuman':'campaign','Pusat Admin':'admin_panel_settings','Profil UKM':'edit_note','Panduan Penggunaan':'menu_book','Dashboard':'space_dashboard','Analisis':'bar_chart','Profil':'person','Kuesioner':'quiz','Katalog UKM':'groups','Rekomendasi':'explore','Pendaftaran':'assignment','Keamanan akun':'shield','Kelola UKM':'groups','Logo dan aset':'palette','Kelola akun':'manage_accounts','Riwayat rekomendasi':'history','Pengaturan':'settings','Pendaftar UKM':'assignment_ind'}
 def render_navigation(me,menus):
     compact=st.session_state.get('sidebar_compact',False)
     width=84 if compact else 270
@@ -24,18 +24,25 @@ def render_navigation(me,menus):
     key='navigation_'+me['role']
     options=menus[me['role']]
     if st.session_state.get(key) not in options:st.session_state[key]='Dashboard'
+    def toggle():st.session_state['sidebar_compact']=not compact
+    def navigate(name):
+        st.session_state.pop('catalog_dialog_uid',None)
+        st.session_state[key]=name
+    def logout():
+        from .theme_modes import clear_session
+        clear_session()
     with st.sidebar:
-        if st.button('' if compact else 'Kecilkan menu',icon=':material/menu_open:' if not compact else ':material/menu:',help='Buka menu' if compact else 'Kecilkan menu',key='toggle_sidebar',use_container_width=True):
-            st.session_state['sidebar_compact']=not compact;st.rerun()
+        if st.button('' if compact else 'Kecilkan menu',icon=':material/menu_open:' if not compact else ':material/menu:',help='Buka menu' if compact else 'Kecilkan menu',key='toggle_sidebar',use_container_width=True,on_click=toggle):pass
         logo=asset(me['id'],'nemu')
         image=f'<img src="data:image/png;base64,{base64.b64encode(logo).decode()}" alt="Logo NEMU">' if logo else ''
         detail='' if compact else '<div><strong>NEMU</strong><small>Temukan minatmu.<br>Kenali komunitasmu.</small></div>'
         st.markdown(f'<div class="nemu-brand">{image}{detail}</div>',unsafe_allow_html=True)
         if not compact:st.markdown(f'<div class="nemu-user">{html.escape(me["nama"])} · {html.escape(me["role"].title())}</div>',unsafe_allow_html=True)
         for name in options:
-            if st.button('' if compact else name,icon=f':material/{ICONS[name]}:',help=name,key='nav_button_'+me['role']+'_'+name,type='primary' if st.session_state[key]==name else 'secondary',use_container_width=True):
-                st.session_state[key]=name;st.rerun()
+            st.button('' if compact else name,icon=f':material/{ICONS[name]}:',help=name,key='nav_button_'+me['role']+'_'+name,type='primary' if st.session_state[key]==name else 'secondary',use_container_width=True,on_click=navigate,args=(name,))
         st.divider()
-        st.caption('03.12.2026-r4' if not compact else 'v4')
-        if st.button('' if compact else 'Keluar',icon=':material/logout:',help='Keluar',key='logout_sidebar',use_container_width=True):st.session_state.clear();st.rerun()
+        from .dates import today_label
+        st.caption(today_label()+' · WIB' if not compact else 'r8')
+        if not compact:st.caption('Versi r8')
+        if st.button('' if compact else 'Keluar',icon=':material/logout:',help='Keluar',key='logout_sidebar',use_container_width=True,on_click=logout):pass
     return st.session_state[key]
